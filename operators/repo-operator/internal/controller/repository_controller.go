@@ -33,6 +33,7 @@ import (
 )
 
 const repositoryFinalizer = "repository.example.com/finalizer"
+const creatingDelay = 10 * time.Second
 
 // RepositoryReconciler reconciles a Repository object
 type RepositoryReconciler struct {
@@ -146,8 +147,30 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		log.Info("Repository is Creating")
 
 		return ctrl.Result{
-			RequeueAfter: 10 * time.Second,
+			RequeueAfter: creatingDelay,
 		}, nil
+	}
+
+	if repo.Status.State == "Creating" {
+		// Proxy reference point for "when we entered Creating": the CR
+		// creation time. The state machine runs within seconds of creation,
+		// so this is accurate enough for the simulated delay. A durable
+		// variant should persist status.creatingSince instead.
+		elapsed := time.Since(repo.CreationTimestamp.Time)
+
+		if elapsed < creatingDelay {
+			remaining := creatingDelay - elapsed
+			log.Info("Repository still Creating, waiting",
+				"elapsed", elapsed.String(),
+				"remaining", remaining.String(),
+			)
+
+			return ctrl.Result{
+				RequeueAfter: remaining,
+			}, nil
+		}
+
+		log.Info("Repository Creating delay elapsed, proceeding to create")
 	}
 
 	// CREATE: GET + POST if absent.
