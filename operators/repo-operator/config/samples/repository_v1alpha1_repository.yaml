@@ -1,0 +1,10 @@
+apiVersion: repository.example.com/v1alpha1
+kind: Repository
+metadata:
+  labels:
+    app.kubernetes.io/name: repo-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: dummy-repo
+spec:
+  url: https://example.com/dummy-repo.git
+  defaultBranch: trunk

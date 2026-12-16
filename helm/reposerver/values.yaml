@@ -1,0 +1,14 @@
+replicaCount: 1
+
+image:
+  repository: repo-server
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  name: reposerver
+  type: ClusterIP
+  port: 3000
+
+nameOverride: ""
+fullnameOverride: ""
