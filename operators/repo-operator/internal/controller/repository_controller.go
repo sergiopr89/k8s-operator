@@ -28,6 +28,9 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/client-go/tools/record"
+
 	repositoryv1alpha1 "github.com/sergiopr89/repo-operator/api/v1alpha1"
 	"github.com/sergiopr89/repo-operator/internal/reposerver"
 )
@@ -41,6 +44,21 @@ type RepositoryReconciler struct {
 	Scheme *runtime.Scheme
 
 	RepositoryClient reposerver.RepositoryClient
+	Recorder         record.EventRecorder
+}
+
+// Event helper
+func (r *RepositoryReconciler) emitEvent(
+	repo *repositoryv1alpha1.Repository,
+	eventType string,
+	reason string,
+	message string,
+) {
+	if r.Recorder == nil {
+		return
+	}
+
+	r.Recorder.Event(repo, eventType, reason, message)
 }
 
 // +kubebuilder:rbac:groups=repository.example.com,resources=repositories,verbs=get;list;watch;create;update;patch;delete
@@ -85,6 +103,13 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 			remoteRepo, err := r.RepositoryClient.GetByURL(ctx, repo.Spec.URL)
 			if err != nil {
+				log.Error(err, "Failed to check remote repository before deletion")
+				r.emitEvent(
+					repo,
+					corev1.EventTypeWarning,
+					"DeletionFailed",
+					"Failed to check remote repository before deletion",
+				)
 				return ctrl.Result{}, err
 			}
 
@@ -92,7 +117,18 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 				log.Info("Deleting remote repository", "id", remoteRepo.ID)
 
 				if err := r.RepositoryClient.Delete(ctx, remoteRepo.ID); err != nil {
+					log.Error(err, "Failed to delete remote repository",
+						"id", remoteRepo.ID,
+					)
+					r.emitEvent(
+						repo,
+						corev1.EventTypeWarning,
+						"DeletionFailed",
+						"Failed to delete remote repository",
+					)
 					return ctrl.Result{}, err
+				} else {
+					log.Info("Remote repository already absent, skipping deletion")
 				}
 			}
 
@@ -103,6 +139,12 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			}
 
 			log.Info("Repository finalizer removed")
+			r.emitEvent(
+				repo,
+				corev1.EventTypeNormal,
+				"Deleted",
+				"Remote repository cleanup completed successfully",
+			)
 		}
 
 		return ctrl.Result{}, nil
@@ -130,6 +172,12 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 
 		log.Info("Repository is Pending")
+		r.emitEvent(
+			repo,
+			corev1.EventTypeNormal,
+			"Pending",
+			"Repository accepted and waiting for creation",
+		)
 
 		return ctrl.Result{
 			RequeueAfter: 2 * time.Second,
@@ -145,6 +193,12 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 
 		log.Info("Repository is Creating")
+		r.emitEvent(
+			repo,
+			corev1.EventTypeNormal,
+			"Creating",
+			"Starting remote repository creation",
+		)
 
 		return ctrl.Result{
 			RequeueAfter: creatingDelay,
@@ -176,6 +230,15 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// CREATE: GET + POST if absent.
 	remote, err := r.RepositoryClient.GetByURL(ctx, repo.Spec.URL)
 	if err != nil {
+		log.Error(err, "Failed to check remote repository")
+
+		r.emitEvent(
+			repo,
+			corev1.EventTypeWarning,
+			"RepositoryLookupFailed",
+			"Failed to check whether the remote repository exists",
+		)
+
 		return ctrl.Result{}, err
 	}
 
@@ -192,6 +255,15 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			repo.Spec.DefaultBranch,
 		)
 		if err != nil {
+			log.Error(err, "Failed to create remote repository")
+
+			r.emitEvent(
+				repo,
+				corev1.EventTypeWarning,
+				"CreationFailed",
+				"Failed to create remote repository",
+			)
+
 			return ctrl.Result{}, err
 		}
 	} else {
@@ -217,6 +289,12 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 
 		log.Info("Repository is Created", "id", remote.ID)
+		r.emitEvent(
+			repo,
+			corev1.EventTypeNormal,
+			"Created",
+			"Remote repository created or already exists",
+		)
 	}
 
 	return ctrl.Result{}, nil
