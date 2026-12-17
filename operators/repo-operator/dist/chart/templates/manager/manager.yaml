@@ -100,6 +100,9 @@ spec:
           initialDelaySeconds: 15
           periodSeconds: 20
         name: manager
+        env:
+        - name: REPOSERVER_URL
+          value: {{ required "repoServer.url must be configured" .Values.manager.repoServer.url | quote }}
         ports:
         - containerPort: {{ .Values.manager.healthProbe.port }}
           name: health

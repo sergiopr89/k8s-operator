@@ -1,0 +1,7 @@
+manager:
+  repoServer:
+    url: "http://reposerver.reposerver.svc.cluster.local:3000"
+  image:
+    repository: "repo-operator"
+    tag: "v0.1.0"
+    pullPolicy: "IfNotPresent"

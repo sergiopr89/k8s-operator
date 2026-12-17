@@ -9,6 +9,10 @@
 ## Configure the controller manager deployment
 ##
 manager:
+  ## URL of the reposerver
+  repoServer:
+    url: ""
+
   ## Set to false to skip manager installation
   ##
   enabled: true
