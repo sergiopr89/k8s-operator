@@ -187,7 +187,7 @@ func main() {
 	// BUILD REPOSERVER
 	repoServerURL := os.Getenv("REPOSERVER_URL")
 	if repoServerURL == "" {
-		repoServerURL = "http://reposerver.reposerver.svc.cluster.local:3000"
+		repoServerURL = "http://localhost:3000"
 	}
 	repoServerClient := reposerver.NewClient(repoServerURL)
 
