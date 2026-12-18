@@ -37,6 +37,7 @@ import (
 
 const repositoryFinalizer = "repository.example.com/finalizer"
 const creatingDelay = 10 * time.Second
+const pollingInterval = 30 * time.Second
 
 // RepositoryReconciler reconciles a Repository object
 type RepositoryReconciler struct {
@@ -298,7 +299,9 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		)
 	}
 
-	return ctrl.Result{}, nil
+	return ctrl.Result{
+		RequeueAfter: pollingInterval,
+	}, nil
 }
 
 // SetupWithManager sets up the controller with the Manager.
